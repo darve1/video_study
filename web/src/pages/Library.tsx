@@ -4,6 +4,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { AnimatePresence, motion } from "motion/react";
 import {
   AlertCircle,
+  ArrowUpDown,
   AudioLines,
   Check,
   ChevronRight,
@@ -73,7 +74,25 @@ type Kind = "video" | DocType;
 const kindOf = (l: LectureSummary): Kind => (l.kind === "doc" ? (l.docType ?? "other") : "video");
 const KIND_LABEL = (k: Kind) => (k === "video" ? "강의 영상" : DOC_TYPE_INFO[k].label);
 
-type Naming = { kind: "lecture"; lecture: LectureSummary } | { kind: "new-folder"; moveIds?: string[] } | { kind: "folder"; folder: Folder };
+const SORTS = {
+  new: { label: "최근 추가순", cmp: (a: LectureSummary, b: LectureSummary) => b.createdAt - a.createdAt },
+  old: { label: "오래된 순", cmp: (a: LectureSummary, b: LectureSummary) => a.createdAt - b.createdAt },
+  // numeric so "2주차" comes before "10주차"
+  name: { label: "이름순", cmp: (a: LectureSummary, b: LectureSummary) => a.title.localeCompare(b.title, "ko", { numeric: true }) },
+  long: { label: "길이 긴 순", cmp: (a: LectureSummary, b: LectureSummary) => b.durationSec - a.durationSec },
+} as const;
+type SortKey = keyof typeof SORTS;
+const SORT_STORE = "library.sort";
+const savedSort = (): SortKey => {
+  try {
+    const v = localStorage.getItem(SORT_STORE);
+    return v && v in SORTS ? (v as SortKey) : "new";
+  } catch {
+    return "new";
+  }
+};
+
+type Naming ={ kind: "lecture"; lecture: LectureSummary } | { kind: "new-folder"; moveIds?: string[] } | { kind: "folder"; folder: Folder };
 
 /** Where a pointer drag currently hovers: a folder, the top level, or a card (for tags). */
 type DropKey = `folder:${string}` | "root" | `card:${string}`;
@@ -115,6 +134,13 @@ export function Library() {
     window.addEventListener("keydown", on);
     return () => window.removeEventListener("keydown", on);
   }, []);
+  const [sort, setSortState] = useState<SortKey>(savedSort);
+  const setSort = (s: SortKey) => {
+    setSortState(s);
+    try {
+      localStorage.setItem(SORT_STORE, s);
+    } catch {}
+  };
   const [kinds, setKinds] = useState<Set<Kind>>(new Set());
   const [tagFilter, setTagFilter] = useState<Set<string>>(new Set());
   const [naming, setNaming] = useState<Naming | null>(null);
@@ -144,8 +170,8 @@ export function Library() {
         if (kinds.size && !kinds.has(kindOf(l))) return false;
         for (const t of tagFilter) if (!(l.tags ?? []).includes(t)) return false;
         return true;
-      }),
-    [scope, query, kinds, tagFilter],
+      }).sort(SORTS[sort].cmp),
+    [scope, query, kinds, tagFilter, sort],
   );
   const allTags = useMemo(() => [...new Set(all.flatMap((l) => l.tags ?? []))].sort((a, b) => a.localeCompare(b, "ko")), [all]);
   const scopeTags = useMemo(() => {
@@ -462,6 +488,22 @@ export function Library() {
                 <Button size="sm" onClick={() => setNaming({ kind: "new-folder" })} className="h-9 shrink-0">
                   <FolderPlus className="size-4" />새 폴더
                 </Button>
+              ) : null}
+              {all.length > 1 ? (
+                <Menu
+                  trigger={
+                    <Button size="sm" variant="soft" className="h-9 shrink-0" aria-label="정렬">
+                      <ArrowUpDown className="size-4" />
+                      {SORTS[sort].label}
+                    </Button>
+                  }
+                >
+                  {(Object.keys(SORTS) as SortKey[]).map((k) => (
+                    <MenuItem key={k} icon={k === sort ? <Check /> : <span className="block size-4" />} onSelect={() => setSort(k)}>
+                      {SORTS[k].label}
+                    </MenuItem>
+                  ))}
+                </Menu>
               ) : null}
               {all.length > 3 ? (
                 <div className="relative flex-1 sm:w-56 sm:flex-none">
