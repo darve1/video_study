@@ -14,5 +14,16 @@ export default defineConfig({
     port: 5177,
     proxy: { "/api": { target: "http://127.0.0.1:5178", changeOrigin: true } },
   },
-  build: { outDir: path.resolve(here, "dist"), emptyOutDir: true, chunkSizeWarningLimit: 2000 },
+  build: {
+    outDir: path.resolve(here, "dist"),
+    emptyOutDir: true,
+    chunkSizeWarningLimit: 2000,
+    // The pdf.js worker ships as .mjs; emit it as .js so any static server sends a JavaScript MIME type.
+    rollupOptions: {
+      output: {
+        assetFileNames: (asset) =>
+          asset.names?.[0]?.endsWith(".mjs") ? "assets/[name]-[hash].js" : "assets/[name]-[hash][extname]",
+      },
+    },
+  },
 });
