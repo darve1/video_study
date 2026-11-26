@@ -49,7 +49,7 @@ export function createRenderer(linkFor: (sec: number) => string | null, unit: An
   const make = (headingOffset: number) =>
     unified()
       .use(remarkParse)
-      .use(remarkGfm)
+      .use(remarkGfm, { singleTilde: false })
       .use(remarkCjkFriendly)
       .use(remarkMath, { singleDollarTextMath: true })
       .use(remarkRehype)

@@ -69,7 +69,7 @@ export const Markdown = memo(function Markdown({ children, className, streaming 
   return (
     <div className={cn("prose-study", streaming && "is-streaming", className)}>
       <ReactMarkdown
-        remarkPlugins={[remarkGfm, remarkCjkFriendly, [remarkMath, { singleDollarTextMath: true }]]}
+        remarkPlugins={[[remarkGfm, { singleTilde: false }], remarkCjkFriendly, [remarkMath, { singleDollarTextMath: true }]]}
         rehypePlugins={[[rehypeKatex, { strict: false, throwOnError: false }], [rehypeHighlight, { detect: false, ignoreMissing: true }]]}
         components={components}
       >
