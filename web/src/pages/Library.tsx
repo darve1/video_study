@@ -4,7 +4,8 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { AnimatePresence, motion } from "motion/react";
 import {
   AlertCircle,
-  ArrowUpDown,
+  ArrowDownWideNarrow,
+  ArrowUpNarrowWide,
   AudioLines,
   Check,
   ChevronRight,
@@ -74,22 +75,24 @@ type Kind = "video" | DocType;
 const kindOf = (l: LectureSummary): Kind => (l.kind === "doc" ? (l.docType ?? "other") : "video");
 const KIND_LABEL = (k: Kind) => (k === "video" ? "강의 영상" : DOC_TYPE_INFO[k].label);
 
+/** Each sort compares ascending; `dir` is the direction it starts in when picked. */
 const SORTS = {
-  new: { label: "최근 추가순", cmp: (a: LectureSummary, b: LectureSummary) => b.createdAt - a.createdAt },
-  old: { label: "오래된 순", cmp: (a: LectureSummary, b: LectureSummary) => a.createdAt - b.createdAt },
+  date: { label: "추가한 날짜", dir: "desc", cmp: (a: LectureSummary, b: LectureSummary) => a.createdAt - b.createdAt },
   // numeric so "2주차" comes before "10주차"
-  name: { label: "이름순", cmp: (a: LectureSummary, b: LectureSummary) => a.title.localeCompare(b.title, "ko", { numeric: true }) },
-  long: { label: "길이 긴 순", cmp: (a: LectureSummary, b: LectureSummary) => b.durationSec - a.durationSec },
+  name: { label: "이름", dir: "asc", cmp: (a: LectureSummary, b: LectureSummary) => a.title.localeCompare(b.title, "ko", { numeric: true }) },
+  length: { label: "영상 길이", dir: "desc", cmp: (a: LectureSummary, b: LectureSummary) => a.durationSec - b.durationSec },
 } as const;
 type SortKey = keyof typeof SORTS;
+type SortDir = "asc" | "desc";
+type Sort = { by: SortKey; dir: SortDir };
+const DIR_LABEL: Record<SortDir, string> = { asc: "오름차순", desc: "내림차순" };
 const SORT_STORE = "library.sort";
-const savedSort = (): SortKey => {
+const savedSort = (): Sort => {
   try {
-    const v = localStorage.getItem(SORT_STORE);
-    return v && v in SORTS ? (v as SortKey) : "new";
-  } catch {
-    return "new";
-  }
+    const [by, dir] = (localStorage.getItem(SORT_STORE) ?? "").split(":");
+    if (by in SORTS && (dir === "asc" || dir === "desc")) return { by: by as SortKey, dir };
+  } catch {}
+  return { by: "date", dir: "desc" };
 };
 
 type Naming ={ kind: "lecture"; lecture: LectureSummary } | { kind: "new-folder"; moveIds?: string[] } | { kind: "folder"; folder: Folder };
@@ -134,11 +137,11 @@ export function Library() {
     window.addEventListener("keydown", on);
     return () => window.removeEventListener("keydown", on);
   }, []);
-  const [sort, setSortState] = useState<SortKey>(savedSort);
-  const setSort = (s: SortKey) => {
+  const [sort, setSortState] = useState<Sort>(savedSort);
+  const setSort = (s: Sort) => {
     setSortState(s);
     try {
-      localStorage.setItem(SORT_STORE, s);
+      localStorage.setItem(SORT_STORE, `${s.by}:${s.dir}`);
     } catch {}
   };
   const [kinds, setKinds] = useState<Set<Kind>>(new Set());
@@ -170,7 +173,7 @@ export function Library() {
         if (kinds.size && !kinds.has(kindOf(l))) return false;
         for (const t of tagFilter) if (!(l.tags ?? []).includes(t)) return false;
         return true;
-      }).sort(SORTS[sort].cmp),
+      }).sort((a, b) => (sort.dir === "asc" ? 1 : -1) * SORTS[sort.by].cmp(a, b)),
     [scope, query, kinds, tagFilter, sort],
   );
   const allTags = useMemo(() => [...new Set(all.flatMap((l) => l.tags ?? []))].sort((a, b) => a.localeCompare(b, "ko")), [all]);
@@ -493,14 +496,20 @@ export function Library() {
                 <Menu
                   trigger={
                     <Button size="sm" variant="soft" className="h-9 shrink-0" aria-label="정렬">
-                      <ArrowUpDown className="size-4" />
-                      {SORTS[sort].label}
+                      {sort.dir === "asc" ? <ArrowUpNarrowWide className="size-4" /> : <ArrowDownWideNarrow className="size-4" />}
+                      {SORTS[sort.by].label} {DIR_LABEL[sort.dir]}
                     </Button>
                   }
                 >
                   {(Object.keys(SORTS) as SortKey[]).map((k) => (
-                    <MenuItem key={k} icon={k === sort ? <Check /> : <span className="block size-4" />} onSelect={() => setSort(k)}>
+                    <MenuItem key={k} icon={k === sort.by ? <Check /> : <span className="block size-4" />} onSelect={() => setSort({ by: k, dir: k === sort.by ? sort.dir : SORTS[k].dir })}>
                       {SORTS[k].label}
+                    </MenuItem>
+                  ))}
+                  <MenuSeparator />
+                  {(["asc", "desc"] as const).map((d) => (
+                    <MenuItem key={d} icon={d === sort.dir ? <Check /> : <span className="block size-4" />} onSelect={() => setSort({ ...sort, dir: d })}>
+                      {DIR_LABEL[d]}
                     </MenuItem>
                   ))}
                 </Menu>
