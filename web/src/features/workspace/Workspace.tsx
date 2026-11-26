@@ -43,7 +43,7 @@ export function Workspace({
   const available = (Object.keys(defs) as WidgetId[]).filter((w) => defs[w]);
   const hidden = available.filter((w) => !shown(layout).includes(w));
   const ctx: Ctx = { layout, onLayout, defs, hidden, maximized, onMaximize };
-  return <div className="relative flex min-h-0 flex-1">{renderNode(layout, [], ctx)}</div>;
+  return <div className="relative flex min-h-0 min-w-0 flex-1">{renderNode(layout, [], ctx)}</div>;
 }
 
 interface Ctx {
